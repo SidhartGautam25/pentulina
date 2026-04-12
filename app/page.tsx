@@ -172,6 +172,7 @@ export default async function Home() {
             <a className="font-bold text-plum hover:underline" href="https://www.instagram.com/_petulina__/" target="_blank" rel="noopener">
               @_petulina__
             </a>
+          
           </p>
         </div>
       </section>

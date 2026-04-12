@@ -97,7 +97,7 @@ export default function ProductGrid({ initialProducts }: ProductGridProps) {
                             </div>
                             <div className="mt-auto pt-4">
                                 <a
-                                    href={INSTAGRAM_URL}
+                                    href={product.link?.trim() ? product.link : INSTAGRAM_URL}
                                     target="_blank"
                                     rel="noopener"
                                     className="block w-full rounded-2xl bg-gradient-to-r from-plum to-pink-400 px-4 py-2.5 text-center text-sm font-bold text-white shadow-md shadow-pink-200 transition-all hover:scale-[1.02] hover:shadow-pink-300 active:scale-95"

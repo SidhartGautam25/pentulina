@@ -33,6 +33,7 @@ export default function HeroSection() {
                         >
                             Explore Collection
                         </a>
+                        
                     </div>
                 </div>
                 <div className="fade-up relative md:justify-self-end w-full group">
