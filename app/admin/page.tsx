@@ -12,8 +12,15 @@ export default function AdminPage() {
     
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
-    
+    const [productName, setProductName] = useState('');
+    const [productPrice, setProductPrice] = useState('');
+    const [productDescription, setProductDescription] = useState('');
+    const [productLink, setProductLink] = useState('');
+    const [editingProductId, setEditingProductId] = useState<string | null>(null);
+    const [isEditing, setIsEditing] = useState(false);
+
     const formRef = useRef<HTMLFormElement>(null);
+    const imageInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         const checkAuth = async () => {
@@ -77,31 +84,62 @@ export default function AdminPage() {
         showMsg('Logged out successfully.');
     }
 
+    function resetForm() {
+        setProductName('');
+        setProductPrice('');
+        setProductDescription('');
+        setProductLink('');
+        setEditingProductId(null);
+        setIsEditing(false);
+        if (imageInputRef.current) {
+            imageInputRef.current.value = '';
+        }
+    }
+
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        const form = e.currentTarget;
-        const imageInput = form.querySelector<HTMLInputElement>('#product-image');
-        const nameInput = form.querySelector<HTMLInputElement>('#product-name');
-        const priceInput = form.querySelector<HTMLInputElement>('#product-price');
-        const descInput = form.querySelector<HTMLInputElement>('#product-description');
-        if (!imageInput?.files?.[0]) { showMsg('Please choose an image file.', true); return; }
+        if (!productName.trim()) {
+            showMsg('Product name is required.', true);
+            return;
+        }
 
         const formData = new FormData();
-        formData.append('image', imageInput.files[0]);
-        formData.append('name', nameInput?.value.trim() ?? '');
-        formData.append('price', priceInput?.value.trim() ?? '0');
-        formData.append('description', descInput?.value.trim() ?? '');
+        if (imageInputRef.current?.files?.[0]) {
+            formData.append('image', imageInputRef.current.files[0]);
+        }
+        if (isEditing && editingProductId) {
+            formData.append('id', editingProductId);
+        }
+        formData.append('name', productName.trim());
+        formData.append('price', productPrice.trim() || '0');
+        formData.append('description', productDescription.trim());
+        formData.append('link', productLink.trim());
 
         try {
-            showMsg('Uploading product...');
-            const res = await fetch('/api/products', { method: 'POST', body: formData });
-            if (!res.ok) { const err = await res.json(); throw new Error(err.error || 'Failed to add product.'); }
-            formRef.current?.reset();
-            showMsg('Product added successfully!');
+            showMsg(isEditing ? 'Updating product...' : 'Uploading product...');
+            const method = isEditing ? 'PUT' : 'POST';
+            const res = await fetch('/api/products', { method, body: formData });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || (isEditing ? 'Failed to update product.' : 'Failed to add product.'));
+            }
+
+            resetForm();
+            showMsg(isEditing ? 'Product updated successfully!' : 'Product added successfully!');
             loadProducts();
         } catch (err: unknown) {
-            showMsg(err instanceof Error ? err.message : 'Could not upload product.', true);
+            showMsg(err instanceof Error ? err.message : (isEditing ? 'Could not update product.' : 'Could not upload product.'), true);
         }
+    }
+
+    async function handleEdit(product: Product) {
+        setIsEditing(true);
+        setEditingProductId(product.id);
+        setProductName(product.name);
+        setProductPrice(String(product.price));
+        setProductDescription(product.description || '');
+        setProductLink(product.link || '');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     async function handleDelete(productId: string) {
@@ -139,9 +177,19 @@ export default function AdminPage() {
     return (
         <main className="min-h-screen pt-20 pb-16 px-4">
             <div className="max-w-2xl mx-auto rounded-[2rem] bg-white/60 backdrop-blur-md border border-white/50 p-8 shadow-sm transition-all relative z-10">
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-plum to-pink-500 tracking-tight">Admin Portal</h1>
-                    <p className="text-slate-600 mt-2 text-sm font-medium">Manage your beautiful products.</p>
+                <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="text-center sm:text-left">
+                        <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-plum to-pink-500 tracking-tight">Admin Portal</h1>
+                        <p className="text-slate-600 mt-2 text-sm font-medium">Manage your beautiful products.</p>
+                    </div>
+                    <div className="text-center sm:text-right">
+                        <a
+                            href="/"
+                            className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+                        >
+                            Home
+                        </a>
+                    </div>
                 </div>
 
                 {!loggedIn ? (
@@ -177,16 +225,37 @@ export default function AdminPage() {
                         <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4 mb-10 pb-8 border-b-2 border-pink-100 border-dashed">
                             <div>
                                 <label className="block text-sm font-bold text-slate-700 mb-1">Product Image</label>
-                                <input id="product-image" type="file" accept="image/*" required className="w-full text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-pink-50 file:text-pink-600 hover:file:bg-pink-100 transition-all" />
+                                <input ref={imageInputRef} id="product-image" type="file" accept="image/*" className="w-full text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-pink-50 file:text-pink-600 hover:file:bg-pink-100 transition-all" />
+                                {isEditing && (
+                                    <p className="mt-2 text-xs text-slate-500">Leave empty to keep the current image.</p>
+                                )}
                             </div>
                             <div>
                                 <label className="block text-sm font-bold text-slate-700 mb-1">Title</label>
-                                <input id="product-name" type="text" placeholder="e.g. Lavender Dream Bouquet" required className="w-full rounded-2xl border-2 border-pink-100 bg-white/50 px-4 py-3 text-sm focus:border-pink-300 focus:outline-none focus:ring-4 focus:ring-pink-100/50 transition-all font-medium text-slate-800" />
+                                <input
+                                    id="product-name"
+                                    type="text"
+                                    value={productName}
+                                    onChange={(e) => setProductName(e.target.value)}
+                                    placeholder="e.g. Lavender Dream Bouquet"
+                                    required
+                                    className="w-full rounded-2xl border-2 border-pink-100 bg-white/50 px-4 py-3 text-sm focus:border-pink-300 focus:outline-none focus:ring-4 focus:ring-pink-100/50 transition-all font-medium text-slate-800"
+                                />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-sm font-bold text-slate-700 mb-1">Price (₹)</label>
-                                    <input id="product-price" type="number" min="0" step="1" placeholder="499" required className="w-full rounded-2xl border-2 border-pink-100 bg-white/50 px-4 py-3 text-sm focus:border-pink-300 focus:outline-none focus:ring-4 focus:ring-pink-100/50 transition-all font-medium text-slate-800" />
+                                    <input
+                                        id="product-price"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        value={productPrice}
+                                        onChange={(e) => setProductPrice(e.target.value)}
+                                        placeholder="499"
+                                        required
+                                        className="w-full rounded-2xl border-2 border-pink-100 bg-white/50 px-4 py-3 text-sm focus:border-pink-300 focus:outline-none focus:ring-4 focus:ring-pink-100/50 transition-all font-medium text-slate-800"
+                                    />
                                 </div>
                                 <div className="flex items-end pb-1.5 justify-end">
                                     <button
@@ -199,14 +268,39 @@ export default function AdminPage() {
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-slate-700 mb-1">Description</label>
-                                <textarea id="product-description" rows={3} placeholder="A short elegant description of this handmade item..." className="w-full rounded-2xl border-2 border-pink-100 bg-white/50 px-4 py-3 text-sm focus:border-pink-300 focus:outline-none focus:ring-4 focus:ring-pink-100/50 transition-all font-medium text-slate-800 resize-none"></textarea>
+                                <label className="block text-sm font-bold text-slate-700 mb-1">Link</label>
+                                <input
+                                    id="product-link"
+                                    type="url"
+                                    value={productLink}
+                                    onChange={(e) => setProductLink(e.target.value)}
+                                    placeholder="https://www.instagram.com/p/XYZ"
+                                    className="w-full rounded-2xl border-2 border-pink-100 bg-white/50 px-4 py-3 text-sm focus:border-pink-300 focus:outline-none focus:ring-4 focus:ring-pink-100/50 transition-all font-medium text-slate-800"
+                                />
                             </div>
-                            
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-1">Description</label>
+                                <textarea
+                                    id="product-description"
+                                    rows={3}
+                                    value={productDescription}
+                                    onChange={(e) => setProductDescription(e.target.value)}
+                                    placeholder="A short elegant description of this handmade item..."
+                                    className="w-full rounded-2xl border-2 border-pink-100 bg-white/50 px-4 py-3 text-sm focus:border-pink-300 focus:outline-none focus:ring-4 focus:ring-pink-100/50 transition-all font-medium text-slate-800 resize-none"
+                                />
+                            </div>
                             <button type="submit" className="mt-2 w-full rounded-full bg-gradient-to-r from-plum to-pink-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-pink-200 transition-all hover:scale-[1.02] hover:shadow-pink-300 active:scale-95">
-                                Add Product to Store
+                                {isEditing ? 'Save Product Changes' : 'Add Product to Store'}
                             </button>
-                            
+                            {isEditing && (
+                                <button
+                                    type="button"
+                                    onClick={resetForm}
+                                    className="mt-2 w-full rounded-full border-2 border-pink-200 bg-white px-6 py-3 text-sm font-bold text-plum transition-all hover:bg-pink-50/50 active:scale-95"
+                                >
+                                    Cancel Edit
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 onClick={handleReset}
@@ -230,13 +324,22 @@ export default function AdminPage() {
                                             <h3 className="font-bold text-slate-800 text-sm truncate">{product.name}</h3>
                                             <p className="text-pink-600 font-extrabold text-sm">₹{product.price}</p>
                                         </div>
-                                        <button 
-                                            onClick={() => handleDelete(product.id)}
-                                            className="p-2 rounded-full bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 hover:text-rose-700 transition-colors flex-shrink-0"
-                                            title="Delete product"
-                                        >
-                                            <svg xmlns="http://www.3000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
-                                        </button>
+                                        <div className="flex gap-2">
+                                            <button
+                                                onClick={() => handleEdit(product)}
+                                                className="p-2 rounded-full bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition-colors flex-shrink-0"
+                                                title="Edit product"
+                                            >
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L8 18l-4 1 1-4 11.5-11.5Z"></path></svg>
+                                            </button>
+                                            <button
+                                                onClick={() => handleDelete(product.id)}
+                                                className="p-2 rounded-full bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 hover:text-rose-700 transition-colors flex-shrink-0"
+                                                title="Delete product"
+                                            >
+                                                <svg xmlns="http://www.3000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                                            </button>
+                                        </div>
                                     </div>
                                 ))}
                                 {products.length === 0 && (

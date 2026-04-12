@@ -1,4 +1,4 @@
-import { defaultProducts, saveProducts } from '@/lib/products';
+import { resetProducts } from '@/lib/products';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
@@ -9,9 +9,10 @@ export async function POST(req: Request) {
     }
 
     try {
-        await saveProducts(defaultProducts);
-        return NextResponse.json({ success: true, products: defaultProducts });
+        const products = await resetProducts();
+        return NextResponse.json({ success: true, products });
     } catch (err) {
+        console.error(err);
         return NextResponse.json({ error: 'Could not reset products' }, { status: 500 });
     }
 }
