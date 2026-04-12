@@ -22,7 +22,7 @@ export async function connectToDatabase() {
     }
 
     if (!cache.promise) {
-        cache.promise = mongoose.connect(MONGODB_URI, { dbName: 'devua' }).then((mongooseInstance) => mongooseInstance);
+        cache.promise = mongoose.connect(MONGODB_URI!, { dbName: 'devua' }).then((mongooseInstance) => mongooseInstance);
     }
     cache.conn = await cache.promise;
     return cache.conn;
